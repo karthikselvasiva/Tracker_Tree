@@ -1,0 +1,153 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  HALF_DAY
+  LATE
+  ON_LEAVE
+  HOLIDAY
+  WEEKEND
+}
+
+enum LeaveType {
+  EL
+  CL
+  SL
+  LOP
+}
+
+enum RequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model User {
+  id                  String               @id @default(cuid())
+  email               String               @unique
+  password            String
+  name                String
+  role                Role                 @default(USER)
+  department          String               @default("General")
+  employeeId          String               @unique
+  phone               String?
+  avatar              String?
+  isActive            Boolean              @default(true)
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+  attendanceRecords   AttendanceRecord[]
+  leaveRequests       LeaveRequest[]
+  regularizeRequests  RegularizeRequest[]
+  leaveBalances       LeaveBalance[]
+  approvedLeaves      LeaveRequest[]       @relation("ApprovedBy")
+  approvedRegularize  RegularizeRequest[]  @relation("ApprovedBy")
+}
+
+model AttendanceRecord {
+  id            String            @id @default(cuid())
+  userId        String
+  user          User              @relation(fields: [userId], references: [id])
+  date          DateTime          @db.Date
+  clockIn       DateTime?
+  clockOut      DateTime?
+  clockInLat    Float?
+  clockInLng    Float?
+  clockOutLat   Float?
+  clockOutLng   Float?
+  locationId    String?
+  location      Location?         @relation(fields: [locationId], references: [id])
+  status        AttendanceStatus  @default(PRESENT)
+  totalHours    Float?
+  notes         String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@unique([userId, date])
+}
+
+model LeaveRequest {
+  id            String         @id @default(cuid())
+  userId        String
+  user          User           @relation(fields: [userId], references: [id])
+  leaveType     LeaveType
+  startDate     DateTime       @db.Date
+  endDate       DateTime       @db.Date
+  reason        String
+  status        RequestStatus  @default(PENDING)
+  adminRemarks  String?
+  approvedById  String?
+  approvedBy    User?          @relation("ApprovedBy", fields: [approvedById], references: [id])
+  totalDays     Float          @default(1)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model RegularizeRequest {
+  id              String         @id @default(cuid())
+  userId          String
+  user            User           @relation(fields: [userId], references: [id])
+  date            DateTime       @db.Date
+  actualClockIn   DateTime
+  actualClockOut  DateTime
+  reason          String
+  status          RequestStatus  @default(PENDING)
+  adminRemarks    String?
+  approvedById    String?
+  approvedBy      User?          @relation("ApprovedBy", fields: [approvedById], references: [id])
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+}
+
+model Location {
+  id                String             @id @default(cuid())
+  name              String
+  address           String
+  latitude          Float
+  longitude         Float
+  radiusMeters      Float              @default(200)
+  isActive          Boolean            @default(true)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  attendanceRecords AttendanceRecord[]
+}
+
+model LeaveBalance {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id])
+  leaveType LeaveType
+  total     Float     @default(0)
+  used      Float     @default(0)
+  year      Int
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@unique([userId, leaveType, year])
+}
+
+model Holiday {
+  id        String   @id @default(cuid())
+  name      String
+  date      DateTime @db.Date
+  type      String   @default("Public")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Settings {
+  id    String @id @default(cuid())
+  key   String @unique
+  value String
+}
